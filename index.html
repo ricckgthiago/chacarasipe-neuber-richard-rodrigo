@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHÁCARA DOS IPÊS - Projeto de Divisão e Orçamento de Cercas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        /* Estilo das linhas de cerca interativas */
+        .fence-visual {
+            transition: stroke-width 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+            pointer-events: none;
+        }
+        .fence-hit {
+            cursor: pointer;
+            stroke: transparent;
+            stroke-width: 24;
+            stroke-linecap: round;
+        }
+        .fence-group:hover .fence-visual,
+        .fence-group.active .fence-visual {
+            stroke-width: 10 !important;
+            filter: drop-shadow(0 0 8px rgba(15, 23, 42, 0.45));
+        }
+        .fence-dimmed .fence-visual {
+            opacity: 0.22;
+        }
+        .lot-label {
+            user-select: none;
+            pointer-events: none;
+        }
+        /* Inputs numéricos limpos */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: #ffffff;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Notificação Toast (Feedback ao copiar ou aplicar valores) -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-sm font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="toastMessage">Ação concluída!</span>
+        </div>
+    </div>
+
+    <!-- Cabeçalho Principal -->
+    <header class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 text-white shadow-lg border-b border-slate-800">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-black text-base shadow-md shrink-0">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                                    Chácara dos Ipês
+                                </span>
+                                <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">
+                                    Divisão e Orçamento de Cercas
+                                </h1>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-0.5">
+                                Rateio entre <strong class="text-emerald-300">Neuber</strong>, <strong class="text-blue-300">Rodrigo</strong> e <strong class="text-amber-300">Richard</strong> (4º lote à direita fora do rateio)
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles Globais e Ações Rápidas -->
+                <div class="flex flex-wrap items-center gap-2.5 no-print">
+                    <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5">
+                        <label for="globalPriceInput" class="text-xs font-semibold text-slate-300 whitespace-nowrap">
+                            R$/m base:
+                        </label>
+                        <input
+                            id="globalPriceInput"
+                            type="number"
+                            min="0"
+                            step="1"
+                            value="45"
+                            class="w-16 bg-slate-900 text-white text-xs font-bold px-2 py-1 rounded-md border border-slate-600 focus:outline-none focus:border-amber-400"
+                        >
+                        <button
+                            id="btnApplyGlobalPrice"
+                            type="button"
+                            class="text-xs font-bold px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 transition"
+                        >
+                            Aplicar a todas
+                        </button>
+                    </div>
+
+                    <button
+                        id="btnCopyWhatsapp"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow transition"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                        Copiar Resumo WhatsApp
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Regras de Divisão -->
+            <div class="mt-3.5 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 no-print">
+                <div class="flex flex-wrap items-center gap-4">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input id="toggleIncludeExternal" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
+                        <span>Incluir cercas externas de perímetro (Rua / Estrada / Fundos)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input id="toggleLote4Half" type="checkbox" class="w-4 h-4 rounded accent-purple-500">
+                        <span>Dividir divisa com Lote Externo (50% / 50%)</span>
+                    </label>
+                </div>
+                <span class="text-[11px] text-slate-400">
+                    Cercas internas entre 2 proprietários são divididas 50% / 50% na metragem.
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Cards de Resumo por Participante + Total Geral -->
+        <section aria-label="Resumo por Participante" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- NEUBER -->
+            <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">NEUBER</span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between gap-2">
+                    <span id="summaryNeuberCost" class="text-xl font-black text-slate-900">R$ 0,00</span>
+                    <span id="summaryNeuberMeters" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg">0m</span>
+                </div>
+            </div>
+
+            <!-- RODRIGO -->
+            <div class="bg-white rounded-2xl shadow-sm border border-blue-200 p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-blue-700">RODRIGO</span>
+                    <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between gap-2">
+                    <span id="summaryRodrigoCost" class="text-xl font-black text-slate-900">R$ 0,00</span>
+                    <span id="summaryRodrigoMeters" class="text-sm font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-lg">0m</span>
+                </div>
+            </div>
+
+            <!-- RICHARD -->
+            <div class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">RICHARD</span>
+                    <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between gap-2">
+                    <span id="summaryRichardCost" class="text-xl font-black text-slate-900">R$ 0,00</span>
+                    <span id="summaryRichardMeters" class="text-sm font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-lg">0m</span>
+                </div>
+            </div>
+
+            <!-- TOTAL GERAL -->
+            <div class="bg-slate-900 text-white rounded-2xl shadow-sm border border-slate-800 p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">TOTAL GERAL RATEADO</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">3 Participantes</span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between gap-2">
+                    <span id="grandTotalCost" class="text-xl font-black text-white">R$ 0,00</span>
+                    <span id="grandTotalMeters" class="text-sm font-bold text-amber-300 bg-slate-800 px-2.5 py-0.5 rounded-lg">0m</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grade Principal: Planta Interativa (Esquerda) + Cards por Participante (Direita) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+            <!-- COLUNA ESQUERDA: Mapa Interativo (7 colunas) -->
+            <section class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Planta Interativa das Chácaras</h2>
+                        <p class="text-xs text-slate-500">Passe o mouse ou clique em qualquer cerca para inspecionar o rateio.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btnResetSelection" type="button" class="hidden text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            Limpar seleção
+                        </button>
+                        <button id="btnResetPrices" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition no-print" title="Restaura R$ 45/m e mão de obra R$ 0 em todas as cercas">
+                            Resetar preços
+                        </button>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Mapa Interativo
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cartão de Inspeção Instantânea da Cerca Selecionada / Hover -->
+                <div id="inspectorCard" class="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 transition-all duration-200 min-h-[96px] flex flex-col justify-center">
+                    <div id="inspectorEmpty" class="flex items-center gap-3 text-slate-500 text-xs sm:text-sm">
+                        <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-400 shadow-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-bold text-slate-700">Passe o cursor ou toque sobre uma cerca no desenho</p>
+                            <p class="text-xs text-slate-500">Exibe na hora a metragem, o preço/m daquela cerca, a mão de obra extra e quanto cada um paga em R$.</p>
+                        </div>
+                    </div>
+
+                    <div id="inspectorActive" class="hidden space-y-2.5">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span id="inspColorDot" class="w-4 h-4 rounded-full shrink-0 ring-2 ring-white shadow"></span>
+                                <div>
+                                    <h3 id="inspTitle" class="text-sm font-extrabold text-slate-900"></h3>
+                                    <p id="inspSubtitle" class="text-xs text-slate-500"></p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span id="inspTotalMeters" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold"></span>
+                                <span id="inspUnitCost" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold"></span>
+                                <span id="inspRuleBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold"></span>
+                            </div>
+                        </div>
+                        <div id="inspBreakdown" class="pt-2 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Container Responsivo do SVG -->
+                <div class="relative w-full bg-slate-50/70 rounded-xl border border-slate-200/90 p-2 sm:p-4 overflow-hidden">
+                    <!-- Escala geométrica proporcional:
+                         1 metro = 4.5 unidades SVG.
+                         Lotes superiores (80m x 25m): x = 200..560 (360px = 80m)
+                         Lotes inferiores (4 x 25m = 100m): x = 110..560 (450px = 100m)
+                         - Neuber Inf 1: x = 110..222.5 (25m) -> encosta 5m sob Rodrigo Sup (200..222.5) e 20m livres à esquerda (110..200)
+                         - Rodrigo Inf 2: x = 222.5..335 (25m) -> encosta 25m sob Rodrigo Sup
+                         - Richard Inf 3: x = 335..447.5 (25m) -> encosta 25m sob Rodrigo Sup
+                         - Lote 4 Externo: x = 447.5..560 (25m) -> encosta 25m sob Rodrigo Sup
+                    -->
+                    <svg id="chacarasSvg" viewBox="0 0 660 735" class="w-full h-auto max-h-[680px] mx-auto block select-none">
+                        <defs>
+                            <pattern id="hatchExternal" width="12" height="12" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                                <line x1="0" y1="0" x2="0" y2="12" stroke="#cbd5e1" stroke-width="2" />
+                            </pattern>
+                        </defs>
+
+                        <!-- Título interno discreto na planta -->
+                        <text x="330" y="20" text-anchor="middle" fill="#334155" font-size="13" font-weight="800" letter-spacing="2" class="lot-label">PLANTA GERAL — CHÁCARA DOS IPÊS</text>
+
+                        <!-- Áreas dos Lotes -->
+                        <!-- 1. NEUBER Superior (80m x 25m) -->
+                        <rect x="200" y="65" width="360" height="112.5" fill="#ecfdf5" />
+                        <!-- 2. RODRIGO Superior (80m x 25m) -->
+                        <rect x="200" y="177.5" width="360" height="112.5" fill="#eff6ff" />
+                        <!-- 3. NEUBER Inferior 1 (25m x 80m) -->
+                        <rect x="110" y="290" width="112.5" height="360" fill="#ecfdf5" />
+                        <!-- 4. RODRIGO Inferior 2 (25m x 80m) -->
+                        <rect x="222.5" y="290" width="112.5" height="360" fill="#eff6ff" />
+                        <!-- 5. RICHARD Inferior 3 (25m x 80m) -->
+                        <rect x="335" y="290" width="112.5" height="360" fill="#fffbeb" />
+                        <!-- 6. Lote 4 Externo (Sem Nome) (25m x 80m) -->
+                        <rect x="447.5" y="290" width="112.5" height="360" fill="#f1f5f9" />
+                        <rect x="447.5" y="290" width="112.5" height="360" fill="url(#hatchExternal)" opacity="0.7" />
+
+                        <!-- Vias Externas: ESTRADA à direita e RUA na base -->
+                        <line x1="590" y1="45" x2="590" y2="690" stroke="#94a3b8" stroke-width="2" stroke-dasharray="10,8" />
+                        <line x1="620" y1="45" x2="620" y2="690" stroke="#cbd5e1" stroke-width="2" />
+                        <text x="605" y="365" transform="rotate(-90 605 365)" text-anchor="middle" fill="#475569" font-size="14" font-weight="800" letter-spacing="4" class="lot-label">ESTRADA</text>
+
+                        <line x1="85" y1="678" x2="590" y2="678" stroke="#94a3b8" stroke-width="2" stroke-dasharray="10,8" />
+                        <line x1="85" y1="705" x2="620" y2="705" stroke="#cbd5e1" stroke-width="2" />
+                        <text x="335" y="696" text-anchor="middle" fill="#475569" font-size="14" font-weight="800" letter-spacing="4" class="lot-label">RUA</text>
+
+                        <!-- Cotas Externas -->
+                        <g stroke="#64748b" stroke-width="1.2">
+                            <line x1="200" y1="45" x2="560" y2="45" />
+                            <line x1="200" y1="39" x2="200" y2="51" />
+                            <line x1="560" y1="39" x2="560" y2="51" />
+                        </g>
+                        <rect x="355" y="33" width="50" height="20" fill="#f8fafc" rx="4" />
+                        <text x="380" y="48" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="700" class="lot-label">80m</text>
+
+                        <g stroke="#64748b" stroke-width="1.2">
+                            <line x1="178" y1="65" x2="178" y2="177.5" />
+                            <line x1="172" y1="65" x2="184" y2="65" />
+                            <line x1="172" y1="177.5" x2="184" y2="177.5" />
+                            <line x1="178" y1="177.5" x2="178" y2="290" />
+                            <line x1="172" y1="290" x2="184" y2="290" />
+                        </g>
+                        <text x="166" y="123" transform="rotate(-90 166 123)" text-anchor="middle" fill="#334155" font-size="12" font-weight="700" class="lot-label">25m</text>
+                        <text x="166" y="235" transform="rotate(-90 166 235)" text-anchor="middle" fill="#334155" font-size="12" font-weight="700" class="lot-label">25m</text>
+
+                        <g stroke="#64748b" stroke-width="1.2">
+                            <line x1="86" y1="290" x2="86" y2="650" />
+                            <line x1="80" y1="290" x2="92" y2="290" />
+                            <line x1="80" y1="650" x2="92" y2="650" />
+                        </g>
+                        <text x="72" y="470" transform="rotate(-90 72 470)" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="700" class="lot-label">80m</text>
+
+                        <!-- Identificação dos Proprietários nos Lotes -->
+                        <text x="380" y="126" text-anchor="middle" fill="#065f46" font-size="22" font-weight="900" letter-spacing="1" class="lot-label">NEUBER</text>
+                        <text x="380" y="144" text-anchor="middle" fill="#059669" font-size="11" font-weight="600" class="lot-label">Chácara Superior (80m × 25m)</text>
+
+                        <text x="380" y="238" text-anchor="middle" fill="#1e40af" font-size="22" font-weight="900" letter-spacing="1" class="lot-label">RODRIGO</text>
+                        <text x="380" y="256" text-anchor="middle" fill="#2563eb" font-size="11" font-weight="600" class="lot-label">Chácara Intermediária (80m × 25m)</text>
+
+                        <text x="166" y="475" transform="rotate(-90 166 475)" text-anchor="middle" fill="#065f46" font-size="20" font-weight="900" letter-spacing="1.5" class="lot-label">NEUBER</text>
+                        <text x="278.5" y="475" transform="rotate(-90 278.5 475)" text-anchor="middle" fill="#1e40af" font-size="20" font-weight="900" letter-spacing="1.5" class="lot-label">RODRIGO</text>
+                        <text x="391" y="475" transform="rotate(-90 391 475)" text-anchor="middle" fill="#92400e" font-size="20" font-weight="900" letter-spacing="1.5" class="lot-label">RICHARD</text>
+
+                        <text x="503.5" y="475" transform="rotate(-90 503.5 475)" text-anchor="middle" fill="#64748b" font-size="14" font-weight="800" letter-spacing="1" class="lot-label">LOTE EXTERNO</text>
+                        <text x="521" y="475" transform="rotate(-90 521 475)" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600" class="lot-label">(Fora do rateio)</text>
+
+                        <!-- Medidas internas discretas -->
+                        <text x="215" y="123" transform="rotate(-90 215 123)" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="546" y="123" transform="rotate(-90 546 123)" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="215" y="235" transform="rotate(-90 215 235)" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="546" y="235" transform="rotate(-90 546 235)" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+
+                        <text x="155" y="308" text-anchor="middle" fill="#475569" font-size="10.5" font-weight="600" class="lot-label">20m + 5m</text>
+                        <text x="278.5" y="308" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="391" y="308" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="503.5" y="308" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+
+                        <text x="166" y="640" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="278.5" y="640" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="391" y="640" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+                        <text x="503.5" y="640" text-anchor="middle" fill="#475569" font-size="11" font-weight="600" class="lot-label">25m</text>
+
+                        <!-- Camada dinâmica dos trechos de cerca -->
+                        <g id="fencesLayer"></g>
+                    </svg>
+                </div>
+            </section>
+
+            <!-- COLUNA DIREITA: Extrato Detalhado por Participante (5 colunas) -->
+            <aside class="xl:col-span-5 flex flex-col gap-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Linhas de Cercas por Participante</h2>
+                        <p class="text-xs text-slate-500">Altere o <strong>R$/m</strong> e a <strong>Mão de obra</strong> direto na linha de cada pessoa. Passe ou clique para destacar no mapa.</p>
+                    </div>
+                </div>
+
+                <div id="ownersContainer" class="flex flex-col gap-4">
+                    <!-- Renderizado dinamicamente via JS -->
+                </div>
+            </aside>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * CHÁCARA DOS IPÊS - Sistema Interativo de Divisão e Orçamento de Cercas
+         * Cada trecho possui:
+         * - unitPrice: Preço por metro linear (R$/m) editável individualmente
+         * - extraLabor: Valor fixo adicional de mão de obra/terreno (R$) editável individualmente
+         */
+
+        const OWNERS = {
+            neuber: {
+                id: 'neuber',
+                name: 'NEUBER',
+                subtitle: 'Chácara Superior (80×25m) + Chácara Inf. 1 (25×80m)',
+                badgeBg: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                headerBg: 'bg-emerald-600'
+            },
+            rodrigo: {
+                id: 'rodrigo',
+                name: 'RODRIGO',
+                subtitle: 'Chácara Média (80×25m) + Chácara Inf. 2 (25×80m)',
+                badgeBg: 'bg-blue-100 text-blue-900 border-blue-300',
+                headerBg: 'bg-blue-600'
+            },
+            richard: {
+                id: 'richard',
+                name: 'RICHARD',
+                subtitle: 'Chácara Inf. 3 (25×80m)',
+                badgeBg: 'bg-amber-100 text-amber-900 border-amber-300',
+                headerBg: 'bg-amber-600'
+            }
+        };
+
+        // Todos os trechos da planta com preços individuais e mão de obra extra configuráveis
+        const FENCE_SEGMENTS = [
+            // --- CERCAS INTERNAS DE DIVISA ---
+            {
+                id: 't1-neuber-rodrigo-sup',
+                code: 'T1',
+                title: 'Divisa Horizontal: Neuber (Sup.) × Rodrigo (Meio)',
+                shortDesc: 'Divisa Horizontal Sup. (Neuber × Rodrigo)',
+                category: 'shared',
+                length: 80,
+                color: '#ef4444', // Vermelho
+                x1: 200, y1: 177.5, x2: 560, y2: 177.5,
+                owners: ['neuber', 'rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't2-rodrigo-neuber-inf',
+                code: 'T2',
+                title: 'Divisa Horizontal: Rodrigo (Meio) × Neuber (Inf. 1)',
+                shortDesc: 'Divisa Horizontal (Rodrigo Meio × Neuber Inf. 1)',
+                category: 'shared',
+                length: 5, // Sobreposição geométrica exata de 5m (25m - 20m externos à esquerda)
+                color: '#f97316', // Laranja
+                x1: 200, y1: 290, x2: 222.5, y2: 290,
+                owners: ['rodrigo', 'neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't3-rodrigo-rodrigo-inf',
+                code: 'T3',
+                title: 'Divisa Horizontal: Rodrigo (Meio) × Rodrigo (Inf. 2)',
+                shortDesc: 'Divisa Interna Rodrigo (Meio × Inf. 2)',
+                category: 'shared',
+                length: 25,
+                color: '#06b6d4', // Ciano
+                x1: 222.5, y1: 290, x2: 335, y2: 290,
+                owners: ['rodrigo'], // Ambos os lados pertencem ao Rodrigo
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't4-rodrigo-richard-inf',
+                code: 'T4',
+                title: 'Divisa Horizontal: Rodrigo (Meio) × Richard (Inf. 3)',
+                shortDesc: 'Divisa Horizontal (Rodrigo Meio × Richard)',
+                category: 'shared',
+                length: 25,
+                color: '#8b5cf6', // Roxo
+                x1: 335, y1: 290, x2: 447.5, y2: 290,
+                owners: ['rodrigo', 'richard'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't5-rodrigo-lote4',
+                code: 'T5',
+                title: 'Divisa Horizontal: Rodrigo (Meio) × Lote 4 (Externo)',
+                shortDesc: 'Divisa Horizontal (Rodrigo Meio × Lote Externo)',
+                category: 'external_lote4',
+                length: 25,
+                color: '#ec4899', // Rosa
+                x1: 447.5, y1: 290, x2: 560, y2: 290,
+                owners: ['rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't6-neuber-rodrigo-inf',
+                code: 'T6',
+                title: 'Divisa Vertical: Neuber (Inf. 1) × Rodrigo (Inf. 2)',
+                shortDesc: 'Divisa Vertical (Neuber × Rodrigo Inf.)',
+                category: 'shared',
+                length: 80,
+                color: '#2563eb', // Azul
+                x1: 222.5, y1: 290, x2: 222.5, y2: 650,
+                owners: ['neuber', 'rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't7-rodrigo-richard-inf',
+                code: 'T7',
+                title: 'Divisa Vertical: Rodrigo (Inf. 2) × Richard (Inf. 3)',
+                shortDesc: 'Divisa Vertical (Rodrigo × Richard Inf.)',
+                category: 'shared',
+                length: 80,
+                color: '#10b981', // Verde esmeralda
+                x1: 335, y1: 290, x2: 335, y2: 650,
+                owners: ['rodrigo', 'richard'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't8-richard-lote4-inf',
+                code: 'T8',
+                title: 'Divisa Vertical: Richard (Inf. 3) × Lote 4 (Externo)',
+                shortDesc: 'Divisa Vertical (Richard × Lote Externo)',
+                category: 'external_lote4',
+                length: 80,
+                color: '#d97706', // Âmbar escuro
+                x1: 447.5, y1: 290, x2: 447.5, y2: 650,
+                owners: ['richard'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+
+            // --- CERCAS EXTERNAS DE PERÍMETRO ---
+            {
+                id: 't9-neuber-sup-topo',
+                code: 'T9',
+                title: 'Fundo Externo Superior: Neuber (Sup.)',
+                shortDesc: 'Fundo Superior — Neuber (80m)',
+                category: 'external',
+                length: 80,
+                color: '#334155',
+                x1: 200, y1: 65, x2: 560, y2: 65,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't10-neuber-sup-esq',
+                code: 'T10',
+                title: 'Lateral Esquerda Externa: Neuber (Sup.)',
+                shortDesc: 'Lateral Esq. Superior — Neuber (25m)',
+                category: 'external',
+                length: 25,
+                color: '#475569',
+                x1: 200, y1: 65, x2: 200, y2: 177.5,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't11-neuber-sup-estrada',
+                code: 'T11',
+                title: 'Frente Estrada: Neuber (Sup.)',
+                shortDesc: 'Frente Estrada — Neuber Sup. (25m)',
+                category: 'external',
+                length: 25,
+                color: '#0f766e',
+                x1: 560, y1: 65, x2: 560, y2: 177.5,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't12-rodrigo-sup-esq',
+                code: 'T12',
+                title: 'Lateral Esquerda Externa: Rodrigo (Meio)',
+                shortDesc: 'Lateral Esq. Média — Rodrigo (25m)',
+                category: 'external',
+                length: 25,
+                color: '#475569',
+                x1: 200, y1: 177.5, x2: 200, y2: 290,
+                owners: ['rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't13-rodrigo-sup-estrada',
+                code: 'T13',
+                title: 'Frente Estrada: Rodrigo (Meio)',
+                shortDesc: 'Frente Estrada — Rodrigo Meio (25m)',
+                category: 'external',
+                length: 25,
+                color: '#0369a1',
+                x1: 560, y1: 177.5, x2: 560, y2: 290,
+                owners: ['rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't14-neuber-inf-fundo-livre',
+                code: 'T14',
+                title: 'Fundo Externo Esquerdo: Neuber (Inf. 1)',
+                shortDesc: 'Fundo Esq. Livre — Neuber Inf. 1 (20m)',
+                category: 'external',
+                length: 20,
+                color: '#334155',
+                x1: 110, y1: 290, x2: 200, y2: 290,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't15-neuber-inf-esq',
+                code: 'T15',
+                title: 'Lateral Esquerda Externa: Neuber (Inf. 1)',
+                shortDesc: 'Lateral Esq. Externa — Neuber Inf. 1 (80m)',
+                category: 'external',
+                length: 80,
+                color: '#1e293b',
+                x1: 110, y1: 290, x2: 110, y2: 650,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't16-neuber-inf-rua',
+                code: 'T16',
+                title: 'Frente Rua: Neuber (Inf. 1)',
+                shortDesc: 'Frente Rua — Neuber Inf. 1 (25m)',
+                category: 'external',
+                length: 25,
+                color: '#047857',
+                x1: 110, y1: 650, x2: 222.5, y2: 650,
+                owners: ['neuber'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't17-rodrigo-inf-rua',
+                code: 'T17',
+                title: 'Frente Rua: Rodrigo (Inf. 2)',
+                shortDesc: 'Frente Rua — Rodrigo Inf. 2 (25m)',
+                category: 'external',
+                length: 25,
+                color: '#1d4ed8',
+                x1: 222.5, y1: 650, x2: 335, y2: 650,
+                owners: ['rodrigo'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+            {
+                id: 't18-richard-inf-rua',
+                code: 'T18',
+                title: 'Frente Rua: Richard (Inf. 3)',
+                shortDesc: 'Frente Rua — Richard Inf. 3 (25m)',
+                category: 'external',
+                length: 25,
+                color: '#b45309',
+                x1: 335, y1: 650, x2: 447.5, y2: 650,
+                owners: ['richard'],
+                unitPrice: 45,
+                extraLabor: 0
+            },
+
+            // --- CERCAS DO LOTE 4 EXTERNO (SEM RATEIO) ---
+            {
+                id: 'ext-lote4-estrada',
+                code: 'EXT',
+                title: 'Frente Estrada: Lote 4 (Externo — Sem rateio)',
+                shortDesc: 'Lote externo sem nome (fora do rateio)',
+                category: 'non_participant',
+                length: 80,
+                color: '#94a3b8',
+                x1: 560, y1: 290, x2: 560, y2: 650,
+                owners: [],
+                unitPrice: 0,
+                extraLabor: 0
+            },
+            {
+                id: 'ext-lote4-rua',
+                code: 'EXT',
+                title: 'Frente Rua: Lote 4 (Externo — Sem rateio)',
+                shortDesc: 'Lote externo sem nome (fora do rateio)',
+                category: 'non_participant',
+                length: 25,
+                color: '#94a3b8',
+                x1: 447.5, y1: 650, x2: 560, y2: 650,
+                owners: [],
+                unitPrice: 0,
+                extraLabor: 0
+            }
+        ];
+
+        // Estado global da aplicação
+        const state = {
+            hoveredFenceId: null,
+            selectedFenceId: null,
+            lote4Half: false,
+            includeExternal: true
+        };
+
+        // Referências DOM
+        const fencesLayer = document.getElementById('fencesLayer');
+        const ownersContainer = document.getElementById('ownersContainer');
+        const inspectorEmpty = document.getElementById('inspectorEmpty');
+        const inspectorActive = document.getElementById('inspectorActive');
+        const btnResetSelection = document.getElementById('btnResetSelection');
+        const globalPriceInput = document.getElementById('globalPriceInput');
+        const btnApplyGlobalPrice = document.getElementById('btnApplyGlobalPrice');
+        const btnResetPrices = document.getElementById('btnResetPrices');
+        const btnCopyWhatsapp = document.getElementById('btnCopyWhatsapp');
+        const toggleLote4Half = document.getElementById('toggleLote4Half');
+        const toggleIncludeExternal = document.getElementById('toggleIncludeExternal');
+
+        /**
+         * Calcula metros, proporção e valor em Reais (R$) de cada participante em um trecho.
+         * Fórmula por participante: (metros_do_participante * preco_metro_da_cerca) + (proporcao * mao_de_obra_extra)
+         */
+        function getSegmentCalculation(seg) {
+            if (seg.category === 'non_participant') {
+                return {
+                    active: false,
+                    ruleLabel: 'Fora do rateio (0%)',
+                    badgeClass: 'bg-slate-200 text-slate-700',
+                    totalSegmentCost: 0,
+                    shares: {}
+                };
+            }
+
+            if (seg.category === 'external' && !state.includeExternal) {
+                return {
+                    active: false,
+                    ruleLabel: 'Externa ocultada',
+                    badgeClass: 'bg-slate-200 text-slate-600',
+                    totalSegmentCost: 0,
+                    shares: {}
+                };
+            }
+
+            const baseCost = seg.length * seg.unitPrice;
+            const totalCost = baseCost + seg.extraLabor;
+
+            // Divisa com o 4º Lote à direita (externo sem nome)
+            if (seg.category === 'external_lote4') {
+                const owner = seg.owners[0];
+                const factor = state.lote4Half ? 0.5 : 1;
+                return {
+                    active: true,
+                    ruleLabel: state.lote4Half ? '50% (Lote 4 assume metade)' : '100% Individual (Lote 4 externo)',
+                    badgeClass: state.lote4Half ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800',
+                    totalSegmentCost: totalCost * factor,
+                    shares: {
+                        [owner]: {
+                            meters: seg.length * factor,
+                            cost: totalCost * factor,
+                            ratio: factor
+                        }
+                    }
+                };
+            }
+
+            // Cercas externas (Rua / Estrada / Fundos externos)
+            if (seg.category === 'external') {
+                const owner = seg.owners[0];
+                const totalCost = (seg.length * seg.unitPrice) + seg.extraLabor;
+                return {
+                    active: true,
+                    ruleLabel: '100% Individual (Perímetro)',
+                    badgeClass: 'bg-slate-200 text-slate-800',
+                    totalSegmentCost: totalCost,
+                    shares: {
+                        [owner]: {
+                            meters: seg.length,
+                            cost: totalCost,
+                            ratio: 1
+                        }
+                    }
+                };
+            }
+
+            // Cercas internas compartilhadas
+            if (seg.category === 'shared') {
+                if (seg.owners.length === 1) {
+                    const owner = seg.owners[0];
+                    const totalCost = (seg.length * seg.unitPrice) + seg.extraLabor;
+                    return {
+                        active: true,
+                        ruleLabel: '100% Rodrigo (2 lotes dele)',
+                        badgeClass: 'bg-cyan-100 text-cyan-800',
+                        totalSegmentCost: totalCost,
+                        shares: {
+                            [owner]: {
+                                meters: seg.length,
+                                cost: totalCost,
+                                ratio: 1
+                            }
+                        }
+                    };
+                } else {
+                    const [o1, o2] = seg.owners;
+                    const m1 = seg.length / 2;
+                    const m2 = seg.length / 2;
+                    const c1 = (m1 * seg.unitPrice) + (0.5 * seg.extraLabor);
+                    const c2 = (m2 * seg.unitPrice) + (0.5 * seg.extraLabor);
+                    return {
+                        active: true,
+                        ruleLabel: '50% / 50% Compartilhada',
+                        badgeClass: 'bg-emerald-100 text-emerald-800',
+                        totalSegmentCost: c1 + c2,
+                        shares: {
+                            [o1]: { meters: m1, cost: c1, ratio: 0.5 },
+                            [o2]: { meters: m2, cost: c2, ratio: 0.5 }
+                        }
+                    };
+                }
+            }
+
+            return { active: false, ruleLabel: '', badgeClass: '', totalSegmentCost: 0, shares: {} };
+        }
+
+        function formatMeters(val) {
+            return Number.isInteger(val) ? `${val}m` : `${val.toFixed(1).replace('.', ',')}m`;
+        }
+
+        function formatCurrency(val) {
+            return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        /**
+         * Renderiza os trechos de cerca interativos no SVG
+         */
+        function renderSvgFences() {
+            fencesLayer.innerHTML = '';
+            const activeId = state.hoveredFenceId || state.selectedFenceId;
+
+            FENCE_SEGMENTS.forEach(seg => {
+                const calc = getSegmentCalculation(seg);
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('class', 'fence-group');
+                g.dataset.fenceId = seg.id;
+
+                if (activeId) {
+                    if (activeId === seg.id) {
+                        g.classList.add('active');
+                    } else {
+                        g.classList.add('fence-dimmed');
+                    }
+                }
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', seg.x1);
+                line.setAttribute('y1', seg.y1);
+                line.setAttribute('x2', seg.x2);
+                line.setAttribute('y2', seg.y2);
+                line.setAttribute('stroke', calc.active ? seg.color : '#cbd5e1');
+                line.setAttribute('stroke-width', (seg.category === 'shared' || seg.category === 'external_lote4') ? '6' : '4.5');
+                line.setAttribute('stroke-linecap', 'round');
+                line.setAttribute('class', 'fence-visual');
+
+                if (seg.category === 'non_participant' || !calc.active) {
+                    line.setAttribute('stroke-dasharray', '6,6');
+                }
+
+                const hitLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                hitLine.setAttribute('x1', seg.x1);
+                hitLine.setAttribute('y1', seg.y1);
+                hitLine.setAttribute('x2', seg.x2);
+                hitLine.setAttribute('y2', seg.y2);
+                hitLine.setAttribute('class', 'fence-hit');
+
+                hitLine.addEventListener('mouseenter', () => {
+                    state.hoveredFenceId = seg.id;
+                    renderSvgFences();
+                    renderInspector();
+                    highlightRowInLists(seg.id);
+                });
+                hitLine.addEventListener('mouseleave', () => {
+                    state.hoveredFenceId = null;
+                    renderSvgFences();
+                    renderInspector();
+                    highlightRowInLists(state.selectedFenceId);
+                });
+                hitLine.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    state.selectedFenceId = (state.selectedFenceId === seg.id) ? null : seg.id;
+                    updateAllViews();
+                });
+
+                g.appendChild(line);
+                g.appendChild(hitLine);
+                fencesLayer.appendChild(g);
+            });
+        }
+
+        /**
+         * Destaca suavemente a linha correspondente na tabela e nos cards sem reconstruir inputs em foco
+         */
+        function highlightRowInLists(activeId) {
+            document.querySelectorAll('[data-sync-fence-id]').forEach(el => {
+                const isMatch = activeId && el.dataset.syncFenceId === activeId;
+                el.classList.toggle('bg-amber-50/90', isMatch);
+                el.classList.toggle('ring-1', isMatch);
+                el.classList.toggle('ring-amber-300', isMatch);
+            });
+        }
+
+        /**
+         * Renderiza o cartão superior de inspeção rápida da cerca
+         */
+        function renderInspector() {
+            const activeId = state.hoveredFenceId || state.selectedFenceId;
+            btnResetSelection.classList.toggle('hidden', !state.selectedFenceId);
+
+            if (!activeId) {
+                inspectorEmpty.classList.remove('hidden');
+                inspectorActive.classList.add('hidden');
+                return;
+            }
+
+            const seg = FENCE_SEGMENTS.find(s => s.id === activeId);
+            if (!seg) return;
+
+            const calc = getSegmentCalculation(seg);
+            inspectorEmpty.classList.add('hidden');
+            inspectorActive.classList.remove('hidden');
+
+            document.getElementById('inspColorDot').style.backgroundColor = calc.active ? seg.color : '#94a3b8';
+            document.getElementById('inspTitle').textContent = `[${seg.code}] ${seg.title}`;
+            document.getElementById('inspSubtitle').textContent = seg.extraLabor > 0
+                ? `Preço/m: ${formatCurrency(seg.unitPrice)}/m • Mão de obra total da cerca: ${formatCurrency(seg.extraLabor)}`
+                : `Preço/m: ${formatCurrency(seg.unitPrice)}/m`;
+
+            document.getElementById('inspTotalMeters').textContent = `Trecho: ${formatMeters(seg.length)}`;
+            document.getElementById('inspUnitCost').textContent = `${formatCurrency(seg.unitPrice)}/m`;
+
+            const ruleBadge = document.getElementById('inspRuleBadge');
+            ruleBadge.textContent = calc.ruleLabel;
+            ruleBadge.className = `px-2.5 py-1 rounded-lg text-xs font-semibold ${calc.badgeClass}`;
+
+            const breakdownEl = document.getElementById('inspBreakdown');
+            breakdownEl.innerHTML = '';
+
+            Object.values(OWNERS).forEach(owner => {
+                const share = calc.shares[owner.id];
+                const box = document.createElement('div');
+                if (share && calc.active) {
+                    box.className = `px-3 py-2 rounded-lg border flex items-center justify-between ${owner.badgeBg}`;
+                    box.innerHTML = `
+                        <div>
+                            <span class="text-[11px] font-extrabold block">${owner.name}</span>
+                            <span class="text-xs font-semibold">${formatMeters(share.meters)}</span>
+                        </div>
+                        <span class="text-sm font-black">${formatCurrency(share.cost)}</span>
+                    `;
+                } else {
+                    box.className = 'px-3 py-2 rounded-lg border border-slate-200 bg-white/70 flex items-center justify-between text-slate-400';
+                    box.innerHTML = `
+                        <div>
+                            <span class="text-[11px] font-bold block">${owner.name}</span>
+                            <span class="text-xs">0m</span>
+                        </div>
+                        <span class="text-xs font-semibold">R$ 0,00</span>
+                    `;
+                }
+                breakdownEl.appendChild(box);
+            });
+        }
+
+        /**
+         * Calcula o valor de mão de obra atribuído a um participante específico em um trecho.
+         */
+        function getOwnerLaborShare(seg, ownerId, ratio) {
+            if (!seg.extraLabor) return 0;
+            // Se for trecho compartilhado entre 2 donos, divide a mão de obra pela metade (ou pela proporção)
+            if (seg.category === 'shared' && seg.owners.length === 2) {
+                return seg.extraLabor * 0.5;
+            }
+            return seg.extraLabor * ratio;
+        }
+
+        /**
+         * Renderiza os Cards de cada participante com cada cerca em uma linha única contendo:
+         * Nome/Trecho + Metragem da pessoa + Input R$/m + Input Mão de Obra (R$) + Subtotal (R$)
+         */
+        function renderOwnersAndSummaries() {
+            ownersContainer.innerHTML = '';
+            let grandTotalMeters = 0;
+            let grandTotalCost = 0;
+
+            const activeFenceId = state.hoveredFenceId || state.selectedFenceId;
+
+            Object.values(OWNERS).forEach(owner => {
+                const items = [];
+                let ownerMeters = 0;
+                let ownerCost = 0;
+
+                FENCE_SEGMENTS.forEach(seg => {
+                    const calc = getSegmentCalculation(seg);
+                    if (calc.active && calc.shares[owner.id]) {
+                        const sh = calc.shares[owner.id];
+                        ownerMeters += sh.meters;
+                        ownerCost += sh.cost;
+                        items.push({ seg, share: sh });
+                    }
+                });
+
+                grandTotalMeters += ownerMeters;
+                <!-- Atualizar cards superiores -->
+                const capName = owner.id.charAt(0).toUpperCase() + owner.id.slice(1);
+                const sumMetersEl = document.getElementById(`summary${capName}Meters`);
+                const sumCostEl = document.getElementById(`summary${capName}Cost`);
+                if (sumMetersEl) sumMetersEl.textContent = formatMeters(ownerMeters);
+                if (sumCostEl) sumCostEl.textContent = formatCurrency(ownerCost);
+
+                // Construir card do participante
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden';
+
+                card.innerHTML = `
+                    <div class="${owner.headerBg} px-4 py-3 text-white flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-black tracking-wide">${owner.name}</h3>
+                            <p class="text-[11px] text-white/85">${owner.subtitle}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span id="cardOwnerMeters_${owner.id}" class="text-xs font-extrabold block text-white/95">${formatMeters(ownerMeters)}</span>
+                            <span id="cardOwnerCost_${owner.id}" class="text-base font-black text-white">${formatCurrency(ownerCost)}</span>
+                        </div>
+                    </div>
+                    <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-200/80 grid grid-cols-12 gap-1.5 items-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <div class="col-span-5">Cerca / Divisão</div>
+                        <div class="col-span-1 text-center">Metros</div>
+                        <div class="col-span-2 text-right">R$/m</div>
+                        <div class="col-span-2 text-right">M. Obra</div>
+                        <div class="col-span-2 text-right">Subtotal</div>
+                    </div>
+                    <div class="p-2 divide-y divide-slate-100 max-h-[340px] overflow-y-auto">
+                        ${items.length === 0 ? `
+                            <p class="text-xs text-slate-400 py-3 text-center">Nenhum trecho ativo.</p>
+                        ` : items.map(({ seg, share }) => {
+                            const isHighlighted = activeFenceId === seg.id;
+                            const ownerLaborVal = getOwnerLaborShare(seg, owner.id, share.ratio);
+                            return `
+                                <div
+                                    data-sync-fence-id="${seg.id}"
+                                    data-owner-row="${owner.id}__${seg.id}"
+                                    class="owner-list-row grid grid-cols-12 gap-1.5 items-center py-2 px-1.5 rounded-lg transition ${isHighlighted ? 'bg-amber-50/90 ring-1 ring-amber-300' : 'hover:bg-slate-50'}"
+                                >
+                                    <!-- Trecho + Destaque no mapa -->
+                                    <div class="col-span-5 flex items-center gap-2 min-w-0 cursor-pointer" data-click-fence-id="${seg.id}">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${seg.color}"></span>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold text-slate-800 truncate" title="[${seg.code}] ${seg.title}">[${seg.code}] ${seg.shortDesc}</p>
+                                            <span class="text-[10px] font-semibold text-slate-400">${share.ratio === 0.5 ? 'Dividida 50%' : 'Individual 100%'}</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Metragem da pessoa nesta cerca -->
+                                    <div class="col-span-1 text-center cursor-pointer" data-click-fence-id="${seg.id}">
+                                        <span class="text-xs font-extrabold text-slate-800">${formatMeters(share.meters)}</span>
+                                    </div>
+
+                                    <!-- Valor do metro linear (R$/m) -->
+                                    <div class="col-span-2">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value="${seg.unitPrice}"
+                                            data-line-price-id="${seg.id}"
+                                            aria-label="Valor por metro de ${seg.shortDesc} para ${owner.name}"
+                                            class="w-full px-1.5 py-1 text-right text-xs font-bold bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                        >
+                                    </div>
+
+                                    <!-- Mão de obra (R$) da linha -->
+                                    <div class="col-span-2">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="10"
+                                            value="${ownerLaborVal}"
+                                            data-line-labor-owner="${owner.id}"
+                                            data-line-labor-id="${seg.id}"
+                                            data-line-labor-ratio="${share.ratio}"
+                                            aria-label="Mão de obra de ${seg.shortDesc} para ${owner.name}"
+                                            class="w-full px-1.5 py-1 text-right text-xs font-semibold bg-white border border-slate-300 rounded-md focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                        >
+                                    </div>
+
+                                    <!-- Subtotal calculado da linha -->
+                                    <div class="col-span-2 text-right cursor-pointer" data-click-fence-id="${seg.id}" data-line-subtotal="${owner.id}__${seg.id}">
+                                        <span class="text-xs font-black text-slate-900">${formatCurrency(share.cost)}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+
+                ownersContainer.appendChild(card);
+            });
+
+            const grandMetersEl = document.getElementById('grandTotalMeters');
+            const grandCostEl = document.getElementById('grandTotalCost');
+            if (grandMetersEl) grandMetersEl.textContent = formatMeters(grandTotalMeters);
+            if (grandCostEl) grandCostEl.textContent = formatCurrency(grandTotalCost);
+
+            // Eventos de hover e clique para destacar a cerca no mapa
+            document.querySelectorAll('[data-click-fence-id]').forEach(el => {
+                const fId = el.dataset.clickFenceId;
+                el.addEventListener('mouseenter', () => {
+                    state.hoveredFenceId = fId;
+                    renderSvgFences();
+                    renderInspector();
+                    highlightRowInLists(fId);
+                });
+                el.addEventListener('mouseleave', () => {
+                    state.hoveredFenceId = null;
+                    renderSvgFences();
+                    renderInspector();
+                    highlightRowInLists(state.selectedFenceId);
+                });
+                el.addEventListener('click', () => {
+                    state.selectedFenceId = (state.selectedFenceId === fId) ? null : fId;
+                    updateAllViews();
+                });
+            });
+
+            // Alteração do valor do metro (R$/m) direto na linha do card
+            document.querySelectorAll('[data-line-price-id]').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const segId = e.target.dataset.linePriceId;
+                    const seg = FENCE_SEGMENTS.find(s => s.id === segId);
+                    if (!seg) return;
+                    const val = parseFloat(e.target.value);
+                    seg.unitPrice = isNaN(val) || val < 0 ? 0 : val;
+
+                    // Sincroniza outros inputs de preço da mesma cerca em outros cards (se compartilhada)
+                    document.querySelectorAll(`[data-line-price-id="${segId}"]`).forEach(other => {
+                        if (other !== e.target) other.value = e.target.value;
+                    });
+
+                    syncCalculatedTotalsWithoutRebuilding();
+                });
+            });
+
+            // Alteração da mão de obra (R$) direto na linha do card
+            document.querySelectorAll('[data-line-labor-id]').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const segId = e.target.dataset.lineLaborId;
+                    const ownerId = e.target.dataset.lineLaborOwner;
+                    const ratio = parseFloat(e.target.dataset.lineLaborRatio) || 1;
+                    const seg = FENCE_SEGMENTS.find(s => s.id === segId);
+                    if (!seg) return;
+
+                    const val = parseFloat(e.target.value);
+                    const safeVal = isNaN(val) || val < 0 ? 0 : val;
+
+                    // Se for cerca compartilhada 50/50 entre dois donos, cada input representa a parte daquela pessoa
+                    if (seg.category === 'shared' && seg.owners.length === 2) {
+                        seg.extraLabor = safeVal * 2;
+                    } else {
+                        seg.extraLabor = safeVal / ratio;
+                    }
+
+                    syncCalculatedTotalsWithoutRebuilding(ownerId, segId, e.target);
+                });
+            });
+        }
+
+        /**
+         * Atualiza subtotais das linhas, totais de cada participante, totais gerais e inspeção sem perder o foco do input ativo
+         */
+        function syncCalculatedTotalsWithoutRebuilding(editedOwnerId = null, editedSegId = null, activeInputEl = null) {
+            let grandTotalMeters = 0;
+            let grandTotalCost = 0;
+
+            Object.values(OWNERS).forEach(owner => {
+                let ownerMeters = 0;
+                let ownerCost = 0;
+
+                FENCE_SEGMENTS.forEach(seg => {
+                    const calc = getSegmentCalculation(seg);
+                    if (calc.active && calc.shares[owner.id]) {
+                        const sh = calc.shares[owner.id];
+                        ownerMeters += sh.meters;
+                        ownerCost += sh.cost;
+
+                        const subCell = document.querySelector(`[data-line-subtotal="${owner.id}__${seg.id}"]`);
+                        if (subCell) {
+                            subCell.innerHTML = `<span class="text-xs font-black text-slate-900">${formatCurrency(sh.cost)}</span>`;
+                        }
+
+                        // Atualiza campo de preço se alterado de fora
+                        const priceInp = document.querySelector(`[data-owner-row="${owner.id}__${seg.id}"] [data-line-price-id]`);
+                        if (priceInp && document.activeElement !== priceInp) {
+                            priceInp.value = seg.unitPrice;
+                        }
+
+                        // Atualiza campo de mão de obra em outras linhas/cards sem mexer no input em digitação
+                        const laborInp = document.querySelector(`[data-owner-row="${owner.id}__${seg.id}"] [data-line-labor-id]`);
+                        if (laborInp && laborInp !== activeInputEl && document.activeElement !== laborInp) {
+                            laborInp.value = getOwnerLaborShare(seg, owner.id, sh.ratio);
+                        }
+                    }
+                });
+
+                grandTotalMeters += ownerMeters;
+                grandTotalCost += ownerCost;
+
+                const capName = owner.id.charAt(0).toUpperCase() + owner.id.slice(1);
+                const sumMetersEl = document.getElementById(`summary${capName}Meters`);
+                const sumCostEl = document.getElementById(`summary${capName}Cost`);
+                if (sumMetersEl) sumMetersEl.textContent = formatMeters(ownerMeters);
+                if (sumCostEl) sumCostEl.textContent = formatCurrency(ownerCost);
+
+                const cardMetersEl = document.getElementById(`cardOwnerMeters_${owner.id}`);
+                const cardCostEl = document.getElementById(`cardOwnerCost_${owner.id}`);
+                if (cardMetersEl) cardMetersEl.textContent = formatMeters(ownerMeters);
+                if (cardCostEl) cardCostEl.textContent = formatCurrency(ownerCost);
+            });
+
+            const grandMetersEl = document.getElementById('grandTotalMeters');
+            const grandCostEl = document.getElementById('grandTotalCost');
+            if (grandMetersEl) grandMetersEl.textContent = formatMeters(grandTotalMeters);
+            if (grandCostEl) grandCostEl.textContent = formatCurrency(grandTotalCost);
+
+            renderInspector();
+        }
+
+        /**
+         * Gera texto formatado para WhatsApp e copia para a área de transferência
+         */
+        function copyWhatsappSummary() {
+            const lines = [];
+            lines.push('*CHÁCARA DOS IPÊS — DIVISÃO E ORÇAMENTO DE CERCAS*');
+            lines.push('----------------------------------------');
+
+            let grandMeters = 0;
+            let grandCost = 0;
+
+            Object.values(OWNERS).forEach(owner => {
+                let oMeters = 0;
+                let oCost = 0;
+                const detailLines = [];
+
+                FENCE_SEGMENTS.forEach(seg => {
+                    const calc = getSegmentCalculation(seg);
+                    if (calc.active && calc.shares[owner.id]) {
+                        const sh = calc.shares[owner.id];
+                        oMeters += sh.meters;
+                        oCost += sh.cost;
+                        const extraStr = seg.extraLabor > 0 ? ` + M.O.` : '';
+                        detailLines.push(`  • [${seg.code}] ${seg.shortDesc}: ${formatMeters(sh.meters)} (${formatCurrency(seg.unitPrice)}/m${extraStr}) = *${formatCurrency(sh.cost)}*`);
+                    }
+                });
+
+                grandMeters += oMeters;
+                grandCost += oCost;
+
+                lines.push(`\n*${owner.name}* — Total: *${formatMeters(oMeters)}* | *${formatCurrency(oCost)}*`);
+                lines.push(...detailLines);
+            });
+
+            lines.push('\n----------------------------------------');
+            lines.push(`*TOTAL GERAL RATEADO:* ${formatMeters(grandMeters)} | *${formatCurrency(grandCost)}*`);
+
+            const fullText = lines.join('\n');
+
+            // Cópia compatível com iframes (document.execCommand)
+            const textarea = document.createElement('textarea');
+            textarea.value = fullText;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Resumo da Chácara dos Ipês copiado para o WhatsApp!');
+            } catch (err) {
+                showToast('Não foi possível copiar automaticamente.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function updateAllViews() {
+            renderSvgFences();
+            renderInspector();
+            renderOwnersAndSummaries();
+        }
+
+        // Eventos dos botões e controles superiores
+        if (btnApplyGlobalPrice && globalPriceInput) {
+            btnApplyGlobalPrice.addEventListener('click', () => {
+                const val = parseFloat(globalPriceInput.value);
+                const safeVal = isNaN(val) || val < 0 ? 0 : val;
+                FENCE_SEGMENTS.forEach(seg => {
+                    if (seg.category !== 'non_participant') {
+                        seg.unitPrice = safeVal;
+                    }
+                });
+                updateAllViews();
+                showToast(`Preço base de ${formatCurrency(safeVal)}/m aplicado a todas as cercas!`);
+            });
+        }
+
+        if (btnResetPrices) {
+            btnResetPrices.addEventListener('click', () => {
+                if (globalPriceInput) globalPriceInput.value = 45;
+                FENCE_SEGMENTS.forEach(seg => {
+                    if (seg.category !== 'non_participant') {
+                        seg.unitPrice = 45;
+                        seg.extraLabor = 0;
+                    }
+                });
+                updateAllViews();
+                showToast('Preços e mão de obra resetados para R$ 45,00/m.');
+            });
+        }
+
+        if (btnCopyWhatsapp) {
+            btnCopyWhatsapp.addEventListener('click', copyWhatsappSummary);
+        }
+
+        if (toggleLote4Half) {
+            toggleLote4Half.addEventListener('change', (e) => {
+                state.lote4Half = e.target.checked;
+                updateAllViews();
+            });
+        }
+
+        if (toggleIncludeExternal) {
+            toggleIncludeExternal.addEventListener('change', (e) => {
+                state.includeExternal = e.target.checked;
+                updateAllViews();
+            });
+        }
+
+        if (btnResetSelection) {
+            btnResetSelection.addEventListener('click', () => {
+                state.selectedFenceId = null;
+                updateAllViews();
+            });
+        }
+
+        const chacarasSvg = document.getElementById('chacarasSvg');
+        if (chacarasSvg) {
+            chacarasSvg.addEventListener('click', () => {
+                if (state.selectedFenceId) {
+                    state.selectedFenceId = null;
+                    updateAllViews();
+                }
+            });
+        }
+
+        // Inicialização
+        updateAllViews();
+    </script>
+</body>
+</html>
